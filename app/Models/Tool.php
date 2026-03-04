@@ -21,6 +21,7 @@ class Tool
     public function getByCategorySlug(string $categorySlug, int $page = 1, int $perPage = 10): array
     {
         $page = max(1, $page);
+        $perPage = max(1, $perPage);
         $offset = ($page - 1) * $perPage;
 
         $countSql = <<<'SQL'
@@ -51,10 +52,17 @@ class Tool
             INNER JOIN specializations s ON s.id = t.specialization_id
             INNER JOIN subcategories sc ON sc.id = s.subcategory_id
             INNER JOIN categories c ON c.id = sc.category_id
-            LEFT JOIN tool_rankings tr
-                ON tr.tool_id = t.id
+            LEFT JOIN (
+                SELECT tool_id, specialization_id, MIN(rank_position) AS rank_position
+                FROM tool_rankings
+                GROUP BY tool_id, specialization_id
+            ) tr ON tr.tool_id = t.id
                 AND tr.specialization_id = t.specialization_id
-            LEFT JOIN tool_scores ts ON ts.tool_id = t.id
+            LEFT JOIN (
+                SELECT tool_id, MAX(overall_score) AS overall_score
+                FROM tool_scores
+                GROUP BY tool_id
+            ) ts ON ts.tool_id = t.id
             WHERE c.slug = :slug
             ORDER BY
                 CASE WHEN tr.rank_position IS NULL THEN 1 ELSE 0 END ASC,
@@ -88,6 +96,7 @@ class Tool
     public function getBySpecializationSlug(string $specializationSlug, int $page = 1, int $perPage = 10): array
     {
         $page = max(1, $page);
+        $perPage = max(1, $perPage);
         $offset = ($page - 1) * $perPage;
 
         $countSql = <<<'SQL'
@@ -113,10 +122,17 @@ class Tool
                 ts.overall_score
             FROM tools t
             INNER JOIN specializations s ON s.id = t.specialization_id
-            LEFT JOIN tool_rankings tr
-                ON tr.tool_id = t.id
+            LEFT JOIN (
+                SELECT tool_id, specialization_id, MIN(rank_position) AS rank_position
+                FROM tool_rankings
+                GROUP BY tool_id, specialization_id
+            ) tr ON tr.tool_id = t.id
                 AND tr.specialization_id = s.id
-            LEFT JOIN tool_scores ts ON ts.tool_id = t.id
+            LEFT JOIN (
+                SELECT tool_id, MAX(overall_score) AS overall_score
+                FROM tool_scores
+                GROUP BY tool_id
+            ) ts ON ts.tool_id = t.id
             WHERE s.slug = :slug
             ORDER BY
                 CASE WHEN tr.rank_position IS NULL THEN 1 ELSE 0 END ASC,
